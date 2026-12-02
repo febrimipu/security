@@ -1,0 +1,29 @@
+services:
+  waf:
+    image: ${WAF_IMAGE}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      BACKEND: ${BACKEND}
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+      PORT: "8080"
+      MODSEC_RULE_ENGINE: ${MODSEC_RULE_ENGINE:-DetectionOnly}
+      BLOCKING_PARANOIA: ${BLOCKING_PARANOIA:-1}
+      TZ: ${TZ:-UTC}
+      MODSEC_AUDIT_ENGINE: RelevantOnly
+      MODSEC_AUDIT_LOG: /var/log/modsecurity/audit.log
+      MODSEC_AUDIT_LOG_TYPE: Serial
+      MODSEC_RESP_BODY_ACCESS: "Off"
+    volumes:
+      - ./logs:/var/log/modsecurity
+      - ../shared/exclusions-before.conf:/etc/nginx/templates/modsecurity.d/owasp-crs-before.conf.template:ro
+      - ../shared/exclusions-after.conf:/etc/nginx/templates/modsecurity.d/owasp-crs-after.conf.template:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
